@@ -1,0 +1,19 @@
+route:
+  group_by: ["alertname", "severity", "instance"]
+  group_wait: 10s        # รอรวบ Alert 10 วินาทีก่อนยิงเข้า Discord
+  group_interval: 1m     # ถ้ามี Alert ใหม่ในกลุ่มเดิม รอรอบส่ง 1 นาที
+  repeat_interval: 1h    # ถ้ายังไม่แก้ปัญหา ยิงเตือนซ้ำทุก 1 ชั่วโมง
+  receiver: "discord-default"
+
+receivers:
+  - name: "discord-default"
+    discord_configs:
+      - webhook_url_file: /etc/alertmanager/discord_webhook.txt
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        message: |
+          **Severity:** {{ .CommonLabels.severity }}
+          {{ range .Alerts }}
+          • **Summary:** {{ .Annotations.summary }}
+          • **Detail:** {{ .Annotations.description }}
+          {{ end }}

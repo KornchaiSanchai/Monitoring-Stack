@@ -1,0 +1,47 @@
+groups:
+  - name: infrastructure_alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target {{ $labels.instance }} down"
+          description: 'Job {{ $labels.job }} ({{ $labels.instance }}) ไม่สามารถ Scrape ได้เกิน 1 นาที'
+
+      - alert: WebsiteDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Website {{ $labels.instance }} is unreachable"
+          description: 'Blackbox HTTP probe ล้มเหลวติดต่อกันเกิน 30 วินาที'
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: 'CPU ใช้งานอยู่ที่ {{ printf "%.2f" $value }}% เกิน 80% ต่อเนื่อง 2 นาที'
+
+      - alert: LowMemoryAvailable
+        expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 < 15
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low available memory on {{ $labels.instance }}"
+          description: 'RAM ที่ใช้งานได้เหลือ {{ printf "%.2f" $value }}% (ต่ำกว่า 15%)'
+
+      - alert: LowDiskSpace
+        expr: ((node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} * 100) / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 15
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: 'Partition {{ $labels.mountpoint }} เหลือพื้นที่ {{ printf "%.2f" $value }}%'
