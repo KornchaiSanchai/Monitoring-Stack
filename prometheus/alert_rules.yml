@@ -45,3 +45,55 @@ groups:
         annotations:
           summary: "Low disk space on {{ $labels.instance }}"
           description: 'Partition {{ $labels.mountpoint }} เหลือพื้นที่ {{ printf "%.2f" $value }}%'
+  
+  - name: network_alerts
+    rules:
+      # 1. แจ้งเตือนเมื่อ Container รับทราฟฟิก (Inbound) สูงเกิน 50 Mbps
+      - alert: HighContainerNetworkReceive
+        expr: sum by (name) (rate(container_network_receive_bytes_total{name!=""}[2m])) * 8 / 1e6 > 50
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High inbound network traffic on container {{ $labels.name }}"
+          description: 'Container {{ $labels.name }} รับทราฟฟิกอยู่ที่ {{ printf "%.2f" $value }} Mbps (เกิน 50 Mbps ต่อเนื่อง 1 นาที)'
+
+      # 2. แจ้งเตือนเมื่อ Container ส่งทราฟฟิก (Outbound) สูงเกิน 50 Mbps
+      - alert: HighContainerNetworkTransmit
+        expr: sum by (name) (rate(container_network_transmit_bytes_total{name!=""}[2m])) * 8 / 1e6 > 50
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High outbound network traffic on container {{ $labels.name }}"
+          description: 'Container {{ $labels.name }} ส่งทราฟฟิกอยู่ที่ {{ printf "%.2f" $value }} Mbps (เกิน 50 Mbps ต่อเนื่อง 1 นาที)'
+
+      # 3. แจ้งเตือนเมื่อเกิด Packet Errors หรือ Packet Drops ผิดปกติใน Container
+      - alert: ContainerNetworkPacketDrops
+        expr: sum by (name) (rate(container_network_receive_packets_dropped_total{name!=""}[2m]) + rate(container_network_transmit_packets_dropped_total{name!=""}[2m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Network packet drops on container {{ $labels.name }}"
+          description: 'Container {{ $labels.name }} มี Packet Drop เฉลี่ย {{ printf "%.2f" $value }} packets/s'
+
+      # 4. แจ้งเตือนเมื่อ HTTP Response ช้าผิดปกติ (Latency เกิน 1 วินาที)
+      - alert: HighHttpLatency
+        expr: probe_duration_seconds{job="blackbox-http"} > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP latency on {{ $labels.instance }}"
+          description: 'เวลาตอบกลับของ {{ $labels.instance }} อยู่ที่ {{ printf "%.2f" $value }} วินาที (เกิน 1 วินาที)'
+
+      # 5. แจ้งเตือนเมื่อ Host NIC มี Network Errors
+      - alert: HostNetworkInterfaceErrors
+        expr: rate(node_network_receive_errs_total{device!~"lo|veth.*|br-.*|docker.*"}[2m]) + rate(node_network_transmit_errs_total{device!~"lo|veth.*|br-.*|docker.*"}[2m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Network interface errors on {{ $labels.instance }} ({{ $labels.device }})"
+          description: 'Interface {{ $labels.device }} พบ Network Error อัตรา {{ printf "%.2f" $value }} errors/s'
